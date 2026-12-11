@@ -14,9 +14,12 @@ import {
   getEmployeeGroup,
   resolveMessageTemplate,
   ATTENDANCE_SPLIT_DEFAULTS,
+  DEFAULT_TEMPLATES,
   EMERGENCY_SPLIT_DEFAULTS,
+  EMERGENCY_TEMPLATES,
   STAFF_ATTENDANCE_TEMPLATES,
   STAFF_EMERGENCY_TEMPLATES,
+  applyTemplateOverrides,
 } from "../src/utils/smsUtils.js";
 import { normalizeAttendanceDate } from "../src/utils/dates.js";
 import {
@@ -527,4 +530,22 @@ test("ID prefix determines Staff (KADS) vs Worker (KADW) and resolves split mess
     assert.doesNotMatch(text, /সুপারভাইজার|supervisor/i);
     assert.match(text, /HR বিভাগ|HR Division/);
   }
+  for (const text of [
+    ATTENDANCE_SPLIT_DEFAULTS.staff,
+    ATTENDANCE_SPLIT_DEFAULTS.worker,
+    EMERGENCY_SPLIT_DEFAULTS.staff,
+    EMERGENCY_SPLIT_DEFAULTS.worker,
+    ...DEFAULT_TEMPLATES.map((t) => t.text),
+    ...STAFF_ATTENDANCE_TEMPLATES.map((t) => t.text),
+    ...EMERGENCY_TEMPLATES.map((t) => t.text),
+    ...STAFF_EMERGENCY_TEMPLATES.map((t) => t.text),
+  ]) {
+    assert.doesNotMatch(text, /\{Designation\}|স্টাফ|\bstaff\b/i);
+  }
+  const overridden = applyTemplateOverrides(DEFAULT_TEMPLATES, {
+    bangla_day1: "Custom notice: {Name}",
+  });
+  assert.equal(overridden[0].text, "Custom notice: {Name}");
+  assert.equal(overridden[0].isEdited, true);
+  assert.equal(overridden[0].defaultText, DEFAULT_TEMPLATES[0].text);
 });

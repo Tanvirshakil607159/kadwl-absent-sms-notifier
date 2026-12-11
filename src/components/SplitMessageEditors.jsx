@@ -1,6 +1,65 @@
-import { useRef } from "react";
-import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Plus, RotateCcw } from "lucide-react";
 import { calculateSMSStats } from "../utils/smsUtils";
+
+export function TemplateEditActions({
+  activeTemplate,
+  value,
+  onChange,
+  onSaveTemplate,
+  onResetTemplate,
+  disabled,
+}) {
+  if (!activeTemplate || (!onSaveTemplate && !onResetTemplate)) return null;
+  const isDirty = value !== activeTemplate.text;
+  const isSavedCustom = Boolean(activeTemplate.isEdited);
+  if (!isDirty && !isSavedCustom) return null;
+
+  return (
+    <div className="template-edit-bar">
+      <small>
+        {isDirty ? "Template edited for this SMS" : "Saved custom template"}
+      </small>
+      <div className="template-edit-actions">
+        {isDirty && onSaveTemplate && (
+          <button
+            type="button"
+            className="btn-chip"
+            disabled={disabled || !value.trim()}
+            onClick={() => onSaveTemplate(activeTemplate.id, value)}
+          >
+            <Check size={12} />
+            Save to template
+          </button>
+        )}
+        {isDirty && (
+          <button
+            type="button"
+            className="btn-chip"
+            disabled={disabled}
+            onClick={() => onChange(activeTemplate.text)}
+          >
+            <RotateCcw size={12} />
+            Revert
+          </button>
+        )}
+        {isSavedCustom && onResetTemplate && (
+          <button
+            type="button"
+            className="btn-chip"
+            disabled={disabled}
+            onClick={() => {
+              onResetTemplate(activeTemplate.id);
+              onChange(activeTemplate.defaultText ?? activeTemplate.text);
+            }}
+          >
+            Reset default
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SingleRoleEditor({
   idPrefix,
@@ -13,10 +72,17 @@ function SingleRoleEditor({
   tags,
   placeholder,
   templates,
+  onSaveTemplate,
+  onResetTemplate,
   disabled,
 }) {
   const textareaRef = useRef(null);
+  const [selectedId, setSelectedId] = useState(
+    () =>
+      templates?.find((t) => t.text === value)?.id || templates?.[0]?.id || "",
+  );
   const stats = calculateSMSStats(value);
+  const activeTemplate = templates?.find((t) => t.id === selectedId) || null;
 
   function insertTag(tag) {
     const start = textareaRef.current?.selectionStart ?? value.length;
@@ -50,19 +116,20 @@ function SingleRoleEditor({
           <select
             aria-label={`${title} preset`}
             disabled={disabled}
-            defaultValue=""
+            value={selectedId}
             onChange={(e) => {
-              const found = templates.find((t) => t.id === e.target.value);
+              const nextId = e.target.value;
+              setSelectedId(nextId);
+              const found = templates.find((t) => t.id === nextId);
               if (found) onChange(found.text);
-              e.target.value = "";
             }}
           >
             <option value="" disabled>
-              Apply a preset…
+              Select a template…
             </option>
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name}
+                {t.isEdited ? `${t.name} (edited)` : t.name}
               </option>
             ))}
           </select>
@@ -82,6 +149,15 @@ function SingleRoleEditor({
           placeholder={placeholder}
         />
       </label>
+
+      <TemplateEditActions
+        activeTemplate={activeTemplate}
+        value={value}
+        onChange={onChange}
+        onSaveTemplate={onSaveTemplate}
+        onResetTemplate={onResetTemplate}
+        disabled={disabled}
+      />
 
       <div className="variable-row">
         <span>Personalize:</span>
@@ -119,6 +195,8 @@ export default function SplitMessageEditors({
   staffTemplates,
   workerTemplates,
   templates,
+  onSaveTemplate,
+  onResetTemplate,
   disabled,
 }) {
   return (
@@ -133,6 +211,8 @@ export default function SplitMessageEditors({
         onChange={onStaffChange}
         tags={tags}
         templates={staffTemplates || templates}
+        onSaveTemplate={onSaveTemplate}
+        onResetTemplate={onResetTemplate}
         disabled={disabled}
         placeholder="Write message for Staff (KADS — reports to HR Division)…"
       />
@@ -146,6 +226,8 @@ export default function SplitMessageEditors({
         onChange={onWorkerChange}
         tags={tags}
         templates={workerTemplates || templates}
+        onSaveTemplate={onSaveTemplate}
+        onResetTemplate={onResetTemplate}
         disabled={disabled}
         placeholder="Write message for Worker (ID prefix: KADW)…"
       />

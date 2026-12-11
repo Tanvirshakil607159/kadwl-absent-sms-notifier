@@ -1220,6 +1220,24 @@ tbody tr:hover {
   gap: 10px;
 }
 
+.review-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.review-edit-box {
+  margin-top: 10px;
+  width: 100%;
+  font-family:
+    "Nikosh", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -1281,6 +1299,55 @@ tbody tr:hover {
 
 .variable-row button:hover {
   background: rgba(0, 113, 227, 0.16);
+}
+
+.template-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(0, 113, 227, 0.06);
+  border: 1px solid rgba(0, 113, 227, 0.14);
+}
+
+.template-edit-bar small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.template-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.16s var(--spring);
+}
+
+.btn-chip:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.btn-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .message-stats {

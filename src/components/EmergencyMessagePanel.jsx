@@ -23,9 +23,9 @@ import {
   X,
 } from "lucide-react";
 import {
-  EMERGENCY_SPLIT_DEFAULTS,
   EMERGENCY_TEMPLATES,
   STAFF_EMERGENCY_TEMPLATES,
+  applyTemplateOverrides,
   calculateSMSStats,
   exportEmergencyExcelTemplate,
   getEmployeeGroup,
@@ -36,7 +36,9 @@ import {
   renderTemplate,
   resolveMessageTemplate,
 } from "../utils/smsUtils";
-import SplitMessageEditors from "./SplitMessageEditors";
+import SplitMessageEditors, {
+  TemplateEditActions,
+} from "./SplitMessageEditors";
 import { todayISO } from "../utils/dates";
 
 const PAGE_SIZE = 20;
@@ -59,6 +61,9 @@ export default function EmergencyMessagePanel({
   senderId,
   simulation,
   busy,
+  templateOverrides,
+  onSaveTemplate,
+  onResetTemplate,
 }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [search, setSearch] = useState("");
@@ -81,18 +86,31 @@ export default function EmergencyMessagePanel({
   const fileInputRef = useRef(null);
   const sequenceRef = useRef(0);
 
+  const emergencyTemplates = applyTemplateOverrides(
+    EMERGENCY_TEMPLATES,
+    templateOverrides,
+  );
+  const staffEmergencyTemplates = applyTemplateOverrides(
+    STAFF_EMERGENCY_TEMPLATES,
+    templateOverrides,
+  );
+
   const [noticeDate, setNoticeDate] = useState(todayISO);
   const [customizeByRole, setCustomizeByRole] = useState(false);
-  const [templateId, setTemplateId] = useState(EMERGENCY_TEMPLATES[0].id);
-  const [message, setMessage] = useState(EMERGENCY_TEMPLATES[0].text);
+  const [templateId, setTemplateId] = useState(emergencyTemplates[0].id);
+  const [message, setMessage] = useState(() => emergencyTemplates[0].text);
   const [staffMessage, setStaffMessage] = useState(
-    EMERGENCY_SPLIT_DEFAULTS.staff,
+    () => staffEmergencyTemplates[0].text,
   );
   const [workerMessage, setWorkerMessage] = useState(
-    EMERGENCY_SPLIT_DEFAULTS.worker,
+    () => emergencyTemplates[0].text,
   );
   const [previewIndex, setPreviewIndex] = useState(0);
   const textareaRef = useRef(null);
+  const activeSingleTemplate =
+    templateId === "custom"
+      ? null
+      : emergencyTemplates.find((t) => t.id === templateId) || null;
 
   const formattedNoticeDate = useMemo(() => {
     const safe = /^\d{4}-\d{2}-\d{2}$/.test(noticeDate)
@@ -327,7 +345,6 @@ export default function EmergencyMessagePanel({
     const start = textareaRef.current?.selectionStart ?? message.length;
     const end = textareaRef.current?.selectionEnd ?? message.length;
     setMessage(message.slice(0, start) + tag + message.slice(end));
-    setTemplateId("custom");
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(
@@ -978,9 +995,11 @@ export default function EmergencyMessagePanel({
                 onWorkerChange={setWorkerMessage}
                 staffCount={staffRecipientCount}
                 workerCount={workerRecipientCount}
-                tags={["Name", "ID", "Designation", "EmployeeType", "Date"]}
-                staffTemplates={STAFF_EMERGENCY_TEMPLATES}
-                workerTemplates={EMERGENCY_TEMPLATES}
+                tags={["Name", "ID", "Date"]}
+                staffTemplates={staffEmergencyTemplates}
+                workerTemplates={emergencyTemplates}
+                onSaveTemplate={onSaveTemplate}
+                onResetTemplate={onResetTemplate}
                 disabled={busy}
               />
             ) : (
@@ -1006,16 +1025,17 @@ export default function EmergencyMessagePanel({
                     aria-label="Emergency template"
                     value={templateId}
                     onChange={(e) => {
-                      setTemplateId(e.target.value);
-                      const tpl = EMERGENCY_TEMPLATES.find(
-                        (t) => t.id === e.target.value,
+                      const nextId = e.target.value;
+                      setTemplateId(nextId);
+                      const tpl = emergencyTemplates.find(
+                        (t) => t.id === nextId,
                       );
                       if (tpl) setMessage(tpl.text);
                     }}
                   >
-                    {EMERGENCY_TEMPLATES.map((t) => (
+                    {emergencyTemplates.map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name}
+                        {t.isEdited ? `${t.name} (edited)` : t.name}
                       </option>
                     ))}
                     <option value="custom">Custom emergency message</option>
@@ -1029,18 +1049,23 @@ export default function EmergencyMessagePanel({
                     aria-label="Emergency SMS message"
                     rows={5}
                     value={message}
-                    onChange={(e) => {
-                      setMessage(e.target.value);
-                      setTemplateId("custom");
-                    }}
+                    onChange={(e) => setMessage(e.target.value)}
                     placeholder="Write your emergency notice…"
                   />
                 </label>
 
+                <TemplateEditActions
+                  activeTemplate={activeSingleTemplate}
+                  value={message}
+                  onChange={setMessage}
+                  onSaveTemplate={onSaveTemplate}
+                  onResetTemplate={onResetTemplate}
+                  disabled={busy}
+                />
+
                 <div className="variable-row">
                   <span>Personalize:</span>
-                  {["Name", "ID", "Designation", "EmployeeType", "Date"].map(
-                    (tag) => (
+                  {["Name", "ID", "Date"].map((tag) => (
                       <button
                         type="button"
                         key={tag}

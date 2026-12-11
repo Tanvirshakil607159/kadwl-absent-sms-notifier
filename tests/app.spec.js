@@ -559,6 +559,32 @@ test("Separate Staff (KADS) and Worker (KADW) messages send customized text by I
     "Employee ID\tName\tDesignation\tMobile No\nKADS5\tSahidul\tDeputy Manager\t01741144499",
   );
   await page.getByRole("button", { name: "Preview SMS for Sahidul" }).click();
-  await expect(page.getByRole("dialog")).toContainText("HR বিভাগে");
-  await expect(page.getByRole("dialog")).not.toContainText("সুপারভাইজার");
+  const quickDialog = page.getByRole("dialog");
+  await expect(quickDialog).toContainText("HR বিভাগে");
+  await expect(quickDialog).not.toContainText("সুপারভাইজার");
+  await expect(quickDialog).not.toContainText("স্টাফ");
+  await expect(quickDialog).not.toContainText("Deputy Manager");
+  await quickDialog.getByRole("button", { name: "Edit SMS for Sahidul" }).click();
+  await quickDialog
+    .getByLabel("SMS text for Sahidul")
+    .fill("Direct review edit for {Name}");
+  await quickDialog
+    .getByRole("button", { name: "Done editing SMS for Sahidul" })
+    .click();
+  await expect(quickDialog).toContainText("Direct review edit for {Name}");
+  await quickDialog.getByRole("button", { name: "Back to editing" }).click();
+
+  await page.getByRole("tab", { name: /Messages/ }).click();
+  const msgBox = page.getByLabel("Your message", { exact: true });
+  await msgBox.fill("Updated template message: {Name} ({ID})");
+  await page.getByRole("button", { name: "Save to template" }).click();
+  await page.reload();
+  await page.getByRole("tab", { name: /Messages/ }).click();
+  await expect(page.getByLabel("Your message", { exact: true })).toHaveValue(
+    "Updated template message: {Name} ({ID})",
+  );
+  await page.getByRole("button", { name: "Reset default" }).click();
+  await expect(page.getByLabel("Your message", { exact: true })).toHaveValue(
+    /সুপারভাইজারকে/,
+  );
 });

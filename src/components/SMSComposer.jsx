@@ -9,16 +9,18 @@ import {
   Plus,
 } from "lucide-react";
 import {
-  ATTENDANCE_SPLIT_DEFAULTS,
   DEFAULT_TEMPLATES,
   STAFF_ATTENDANCE_TEMPLATES,
+  applyTemplateOverrides,
   calculateSMSStats,
   getEmployeeGroup,
   renderTemplate,
   resolveMessageTemplate,
   normalizePhoneNumber,
 } from "../utils/smsUtils";
-import SplitMessageEditors from "./SplitMessageEditors";
+import SplitMessageEditors, {
+  TemplateEditActions,
+} from "./SplitMessageEditors";
 export default function SMSComposer({
   selectedRecords,
   allRecords,
@@ -28,18 +30,33 @@ export default function SMSComposer({
   senderId,
   simulation,
   busy,
+  templateOverrides,
+  onSaveTemplate,
+  onResetTemplate,
 }) {
+  const attendanceTemplates = applyTemplateOverrides(
+    DEFAULT_TEMPLATES,
+    templateOverrides,
+  );
+  const staffAttendanceTemplates = applyTemplateOverrides(
+    STAFF_ATTENDANCE_TEMPLATES,
+    templateOverrides,
+  );
   const [customizeByRole, setCustomizeByRole] = useState(false);
-  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATES[0].id);
-  const [message, setMessage] = useState(DEFAULT_TEMPLATES[0].text);
+  const [templateId, setTemplateId] = useState(attendanceTemplates[0].id);
+  const [message, setMessage] = useState(() => attendanceTemplates[0].text);
   const [staffMessage, setStaffMessage] = useState(
-    ATTENDANCE_SPLIT_DEFAULTS.staff,
+    () => staffAttendanceTemplates[0].text,
   );
   const [workerMessage, setWorkerMessage] = useState(
-    ATTENDANCE_SPLIT_DEFAULTS.worker,
+    () => attendanceTemplates[0].text,
   );
   const [preview, setPreview] = useState(0);
   const textarea = useRef(null);
+  const activeSingleTemplate =
+    templateId === "custom"
+      ? null
+      : attendanceTemplates.find((t) => t.id === templateId) || null;
   const targets = selectedRecords.length ? selectedRecords : allRecords;
   const index = Math.min(preview, Math.max(0, targets.length - 1));
   const record = targets[index] || {
@@ -86,7 +103,6 @@ export default function SMSComposer({
     const start = textarea.current?.selectionStart ?? message.length,
       end = textarea.current?.selectionEnd ?? message.length;
     setMessage(message.slice(0, start) + tag + message.slice(end));
-    setTemplateId("custom");
     requestAnimationFrame(() => {
       textarea.current?.focus();
       textarea.current?.setSelectionRange(
@@ -145,15 +161,16 @@ export default function SMSComposer({
             tags={[
               "Name",
               "ID",
-              "Designation",
               "Date",
               "AbsentDays",
               "Line",
               "Shift",
               "LastPresentDate",
             ]}
-            staffTemplates={STAFF_ATTENDANCE_TEMPLATES}
-            workerTemplates={DEFAULT_TEMPLATES}
+            staffTemplates={staffAttendanceTemplates}
+            workerTemplates={attendanceTemplates}
+            onSaveTemplate={onSaveTemplate}
+            onResetTemplate={onResetTemplate}
             disabled={busy}
           />
         ) : (
@@ -178,16 +195,15 @@ export default function SMSComposer({
               <select
                 value={templateId}
                 onChange={(e) => {
-                  setTemplateId(e.target.value);
-                  const tpl = DEFAULT_TEMPLATES.find(
-                    (t) => t.id === e.target.value,
-                  );
+                  const nextId = e.target.value;
+                  setTemplateId(nextId);
+                  const tpl = attendanceTemplates.find((t) => t.id === nextId);
                   if (tpl) setMessage(tpl.text);
                 }}
               >
-                {DEFAULT_TEMPLATES.map((t) => (
+                {attendanceTemplates.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name}
+                    {t.isEdited ? `${t.name} (edited)` : t.name}
                   </option>
                 ))}
                 <option value="custom">Custom message</option>
@@ -200,13 +216,18 @@ export default function SMSComposer({
                 ref={textarea}
                 rows={5}
                 value={message}
-                onChange={(e) => {
-                  setMessage(e.target.value);
-                  setTemplateId("custom");
-                }}
+                onChange={(e) => setMessage(e.target.value)}
                 placeholder="Write your attendance reminder…"
               />
             </label>
+            <TemplateEditActions
+              activeTemplate={activeSingleTemplate}
+              value={message}
+              onChange={setMessage}
+              onSaveTemplate={onSaveTemplate}
+              onResetTemplate={onResetTemplate}
+              disabled={busy}
+            />
             <div className="variable-row">
               <span>Personalize:</span>
               {[

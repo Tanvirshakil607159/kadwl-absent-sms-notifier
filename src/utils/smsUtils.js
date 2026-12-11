@@ -1,4 +1,5 @@
 import { normalizeAttendanceDate } from "./dates.js";
+import { readStored, writeStored } from "./storage.js";
 const loadSpreadsheet = () => import("xlsx");
 
 // Validate and normalize Bangladesh phone numbers
@@ -225,7 +226,7 @@ export const DEFAULT_TEMPLATES = [
 
 export const ATTENDANCE_SPLIT_DEFAULTS = {
   staff:
-    "সম্মানিত {Name} (ID: {ID}, {Designation}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে HR বিভাগে জানান। - K.A. Design Wear Ltd.",
+    "সম্মানিত {Name} (ID: {ID}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে HR বিভাগে জানান। - K.A. Design Wear Ltd.",
   worker:
     "সম্মানিত {Name} (ID: {ID}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে আপনার সুপারভাইজারকে জানান। - K.A. Design Wear Ltd.",
 };
@@ -233,67 +234,67 @@ export const ATTENDANCE_SPLIT_DEFAULTS = {
 export const STAFF_ATTENDANCE_TEMPLATES = [
   {
     id: "staff_bangla_day1",
-    name: "Bangla - স্টাফ ১ম দিন অনুপস্থিতি (HR বিভাগ)",
+    name: "Bangla - ১ম দিন অনুপস্থিতি (HR বিভাগ)",
     category: "Bangla",
     text: ATTENDANCE_SPLIT_DEFAULTS.staff,
   },
   {
     id: "staff_bangla_severe",
-    name: "Bangla - স্টাফ বহুদিন অনুপস্থিত (HR বিভাগ)",
+    name: "Bangla - বহুদিন অনুপস্থিত (HR বিভাগ)",
     category: "Bangla",
-    text: "জরুরি নোটিশ (স্টাফ): {Name} (ID: {ID}, {Designation}), আপনি বিগত {AbsentDays} দিন যাবত কর্মস্থলে অনুপস্থিত (সর্বশেষ উপস্থিত: {LastPresentDate})। অবিলম্বে HR বিভাগে রিপোর্ট করার নির্দেশ দেওয়া যাচ্ছে। - K.A. Design Wear Ltd.",
+    text: "জরুরি নোটিশ: {Name} (ID: {ID}), আপনি বিগত {AbsentDays} দিন যাবত কর্মস্থলে অনুপস্থিত (সর্বশেষ উপস্থিত: {LastPresentDate})। অবিলম্বে HR বিভাগে রিপোর্ট করার নির্দেশ দেওয়া যাচ্ছে। - K.A. Design Wear Ltd.",
   },
   {
     id: "staff_english_day1",
-    name: "English - Staff Absent Reminder (HR Division)",
+    name: "English - Absent Reminder (HR Division)",
     category: "English",
-    text: "Dear {Name} ({ID}, {Designation}), you are marked absent on {Date} at K.A. Design Wear Ltd. Please report the reason to the HR Division immediately.",
+    text: "Dear {Name} ({ID}), you are marked absent on {Date} at K.A. Design Wear Ltd. Please report the reason to the HR Division immediately.",
   },
   {
     id: "staff_english_severe",
-    name: "English - Staff Multi-Day Alert (HR Division)",
+    name: "English - Multi-Day Alert (HR Division)",
     category: "English",
-    text: "URGENT NOTICE: {Name} ({ID}, {Designation}), you have been absent for {AbsentDays} consecutive days since {LastPresentDate}. Please report to the HR Division immediately. - K.A. Design Wear Ltd.",
+    text: "URGENT NOTICE: {Name} ({ID}), you have been absent for {AbsentDays} consecutive days since {LastPresentDate}. Please report to the HR Division immediately. - K.A. Design Wear Ltd.",
   },
 ];
 
 export const EMERGENCY_SPLIT_DEFAULTS = {
   staff:
-    "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), অনিবার্য কারণবশত {Date} তারিখে কারখানা বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনার জন্য HR বিভাগে যোগাযোগ করার অনুরোধ করা হলো। - K.A. Design Wear Ltd.",
+    "জরুরি নোটিশ: সম্মানিত {Name} ({ID}), অনিবার্য কারণবশত {Date} তারিখে কারখানা বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনার জন্য HR বিভাগে যোগাযোগ করার অনুরোধ করা হলো। - K.A. Design Wear Ltd.",
   worker:
-    "জরুরি নোটিশ (কর্মী): সম্মানিত {Name} ({ID}), অনিবার্য কারণবশত {Date} তারিখে কারখানার সকল উৎপাদন কার্যক্রম বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনা না দেওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন। - K.A. Design Wear Ltd.",
+    "জরুরি নোটিশ: সম্মানিত {Name} ({ID}), অনিবার্য কারণবশত {Date} তারিখে কারখানার সকল উৎপাদন কার্যক্রম বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনা না দেওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন। - K.A. Design Wear Ltd.",
 };
 
 export const STAFF_EMERGENCY_TEMPLATES = [
   {
     id: "staff_emergency_chuti_bn",
-    name: "Bangla - স্টাফ জরুরি ছুটি ঘোষণা (HR বিভাগ)",
+    name: "Bangla - জরুরি ছুটি ঘোষণা (HR বিভাগ)",
     category: "Bangla",
     text: EMERGENCY_SPLIT_DEFAULTS.staff,
   },
   {
     id: "staff_emergency_reopen_bn",
-    name: "Bangla - স্টাফ কারখানা চালু নোটিশ (HR বিভাগ)",
+    name: "Bangla - কারখানা চালু নোটিশ (HR বিভাগ)",
     category: "Bangla",
-    text: "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), {Date} তারিখ থেকে কারখানা যথাসময়ে চালু থাকবে। প্রয়োজনে HR বিভাগে যোগাযোগ করে নির্ধারিত সময়ে উপস্থিত থাকুন। - K.A. Design Wear Ltd.",
+    text: "জরুরি নোটিশ: সম্মানিত {Name} ({ID}), {Date} তারিখ থেকে কারখানা যথাসময়ে চালু থাকবে। প্রয়োজনে HR বিভাগে যোগাযোগ করে নির্ধারিত সময়ে উপস্থিত থাকুন। - K.A. Design Wear Ltd.",
   },
   {
     id: "staff_emergency_duty_bn",
-    name: "Bangla - স্টাফ ডিউটি / সময়সূচি পরিবর্তন (HR বিভাগ)",
+    name: "Bangla - ডিউটি / সময়সূচি পরিবর্তন (HR বিভাগ)",
     category: "Bangla",
-    text: "জরুরি নোটিশ (স্টাফ): {Name} ({ID}, {Designation}), {Date} তারিখে আপনার ডিউটি সময়সূচি পরিবর্তন করা হয়েছে। বিস্তারিত জানতে অবিলম্বে HR বিভাগে যোগাযোগ করুন। - K.A. Design Wear Ltd.",
+    text: "জরুরি নোটিশ: {Name} ({ID}), {Date} তারিখে আপনার ডিউটি সময়সূচি পরিবর্তন করা হয়েছে। বিস্তারিত জানতে অবিলম্বে HR বিভাগে যোগাযোগ করুন। - K.A. Design Wear Ltd.",
   },
   {
     id: "staff_emergency_chuti_en",
-    name: "English - Staff Emergency Holiday (HR Division)",
+    name: "English - Emergency Holiday (HR Division)",
     category: "English",
-    text: "URGENT NOTICE (Staff): Dear {Name} ({ID}, {Designation}), K.A. Design Wear Ltd. will remain closed on {Date} (Emergency Holiday). Please coordinate with the HR Division for further updates.",
+    text: "URGENT NOTICE: Dear {Name} ({ID}), K.A. Design Wear Ltd. will remain closed on {Date} (Emergency Holiday). Please coordinate with the HR Division for further updates.",
   },
   {
     id: "staff_emergency_urgent_en",
-    name: "English - Staff Urgent Notice (HR Division)",
+    name: "English - Urgent Notice (HR Division)",
     category: "English",
-    text: "URGENT NOTICE (Staff): Dear {Name} ({ID}, {Designation}), please report to or contact the HR Division immediately regarding {Date}. - K.A. Design Wear Ltd.",
+    text: "URGENT NOTICE: Dear {Name} ({ID}), please report to or contact the HR Division immediately regarding {Date}. - K.A. Design Wear Ltd.",
   },
 ];
 
@@ -314,7 +315,7 @@ export const EMERGENCY_TEMPLATES = [
     id: "emergency_duty_bn",
     name: "Bangla - জরুরি ডিউটি / শিফট পরিবর্তন",
     category: "Bangla",
-    text: "জরুরি নোটিশ: {Name} ({ID}, {Designation}), {Date} তারিখে আপনার ডিউটি সময়সূচি পরিবর্তন করা হয়েছে। বিস্তারিত জানতে সুপারভাইজার বা HR বিভাগে যোগাযোগ করুন। - K.A. Design Wear Ltd.",
+    text: "জরুরি নোটিশ: {Name} ({ID}), {Date} তারিখে আপনার ডিউটি সময়সূচি পরিবর্তন করা হয়েছে। বিস্তারিত জানতে সুপারভাইজার বা HR বিভাগে যোগাযোগ করুন। - K.A. Design Wear Ltd.",
   },
   {
     id: "emergency_chuti_en",
@@ -326,9 +327,49 @@ export const EMERGENCY_TEMPLATES = [
     id: "emergency_staff_en",
     name: "English - Urgent Team Notice",
     category: "English",
-    text: "URGENT NOTICE: Dear {Name} ({ID}, {Designation}), please contact HR/Admin immediately regarding {Date}. - K.A. Design Wear Ltd.",
+    text: "URGENT NOTICE: Dear {Name} ({ID}), please contact HR/Admin immediately regarding {Date}. - K.A. Design Wear Ltd.",
   },
 ];
+
+export const TEMPLATE_OVERRIDES_KEY = "kadw_template_overrides";
+
+export function loadTemplateOverrides() {
+  return readStored(
+    TEMPLATE_OVERRIDES_KEY,
+    {},
+    (value) =>
+      Boolean(value && typeof value === "object" && !Array.isArray(value)),
+  );
+}
+
+export function applyTemplateOverrides(templates, overrides = {}) {
+  return templates.map((template) => {
+    const override = overrides?.[template.id];
+    const hasOverride = typeof override === "string";
+    return {
+      ...template,
+      defaultText: template.text,
+      text: hasOverride ? override : template.text,
+      isEdited: hasOverride && override !== template.text,
+    };
+  });
+}
+
+export function saveTemplateOverride(templateId, text) {
+  const current = loadTemplateOverrides();
+  const next = { ...current, [templateId]: String(text ?? "") };
+  writeStored(TEMPLATE_OVERRIDES_KEY, next);
+  return next;
+}
+
+export function resetTemplateOverride(templateId) {
+  const current = loadTemplateOverrides();
+  if (!(templateId in current)) return current;
+  const next = { ...current };
+  delete next[templateId];
+  writeStored(TEMPLATE_OVERRIDES_KEY, next);
+  return next;
+}
 
 const cleanHeader = (header) =>
   String(header ?? "")

@@ -4,6 +4,7 @@ import {
   ShieldCheck,
   Send,
   AlertCircle,
+  Pencil,
   Upload,
   ClipboardPaste,
   Users,
@@ -27,10 +28,15 @@ import {
   normalizePhoneNumber,
   renderTemplate,
   calculateSMSStats,
-  ATTENDANCE_SPLIT_DEFAULTS,
+  DEFAULT_TEMPLATES,
+  STAFF_ATTENDANCE_TEMPLATES,
+  applyTemplateOverrides,
   exportSampleExcelTemplate,
   getEmployeeGroup,
+  loadTemplateOverrides,
+  resetTemplateOverride,
   resolveMessageTemplate,
+  saveTemplateOverride,
 } from "./utils/smsUtils";
 import {
   DEFAULT_GATEWAY_CONFIG,
@@ -161,7 +167,11 @@ export default function App() {
   );
   const [modal, setModal] = useState(null);
   const [revision, setRevision] = useState(0);
+  const [templateOverrides, setTemplateOverrides] = useState(
+    loadTemplateOverrides,
+  );
   const [review, setReview] = useState(null);
+  const [editingReviewId, setEditingReviewId] = useState(null);
   const [dispatch, setDispatch] = useState(null);
   const [toast, setToast] = useState("");
   const [storageFailed, setStorageFailed] = useState(false);
@@ -233,9 +243,47 @@ export default function App() {
       );
     });
   }
+  function handleSaveTemplate(templateId, text) {
+    setTemplateOverrides(saveTemplateOverride(templateId, text));
+    notify("Template updated.");
+  }
+  function handleResetTemplate(templateId) {
+    setTemplateOverrides(resetTemplateOverride(templateId));
+    notify("Template reset to default.");
+  }
   function closeReview() {
     reviewSeq.current++;
+    setEditingReviewId(null);
     setReview(null);
+  }
+  function updateReviewMessage(employeeId, nextText) {
+    setReview((prev) => {
+      if (!prev) return null;
+      const nextMessages = prev.messages.map((item) =>
+        item.record.employeeId === employeeId
+          ? { ...item, message: nextText }
+          : item,
+      );
+      const nextCost = Number(
+        nextMessages
+          .reduce(
+            (sum, item) =>
+              sum +
+              calculateSMSStats(item.message, prev.config.ratePerSMS).cost,
+            0,
+          )
+          .toFixed(2),
+      );
+      return {
+        ...prev,
+        messages: nextMessages,
+        cost: nextCost,
+        balanceStatus:
+          prev.config.provider === "bulksmsbd" && nextCost !== prev.cost
+            ? { state: "needs_check" }
+            : prev.balanceStatus,
+      };
+    });
   }
   function prepare(messageInput, targets, dateLabel = formattedDate) {
     if (running.current) return;
@@ -289,6 +337,7 @@ export default function App() {
     );
     const configSnapshot = { ...gatewayConfig };
     const isBulkSms = configSnapshot.provider === "bulksmsbd";
+    setEditingReviewId(null);
     setReview({
       messages,
       skipped: targets.length - valid.length,
@@ -624,12 +673,20 @@ export default function App() {
                 );
                 notify("Phone number updated.");
               }}
-              onSingleSend={(record) =>
+              onSingleSend={(record) => {
+                const [staffTpl] = applyTemplateOverrides(
+                  [STAFF_ATTENDANCE_TEMPLATES[0]],
+                  templateOverrides,
+                );
+                const [workerTpl] = applyTemplateOverrides(
+                  [DEFAULT_TEMPLATES[0]],
+                  templateOverrides,
+                );
                 prepare(
-                  { mode: "split", ...ATTENDANCE_SPLIT_DEFAULTS },
+                  { mode: "split", staff: staffTpl.text, worker: workerTpl.text },
                   [record],
-                )
-              }
+                );
+              }}
               activeQuickFilter={activeQuickFilter}
               setActiveQuickFilter={setActiveQuickFilter}
               onOpenUpload={() => openImport()}
@@ -664,6 +721,9 @@ export default function App() {
               senderId={gatewayConfig.senderId}
               simulation={simulation}
               busy={busy}
+              templateOverrides={templateOverrides}
+              onSaveTemplate={handleSaveTemplate}
+              onResetTemplate={handleResetTemplate}
             />
           </section>
           <section
@@ -697,6 +757,9 @@ export default function App() {
               senderId={gatewayConfig.senderId}
               simulation={simulation}
               busy={busy}
+              templateOverrides={templateOverrides}
+              onSaveTemplate={handleSaveTemplate}
+              onResetTemplate={handleResetTemplate}
             />
           </section>
           <section
@@ -809,7 +872,8 @@ export default function App() {
                 className="btn btn-primary"
                 disabled={
                   review.balanceStatus?.state === "checking" ||
-                  review.balanceStatus?.state === "insufficient"
+                  review.balanceStatus?.state === "insufficient" ||
+                  review.messages.some((item) => !item.message.trim())
                 }
                 onClick={send}
               >
@@ -864,23 +928,57 @@ export default function App() {
             </p>
           )}
           <div className="review-list">
-            {review.messages.slice(0, 100).map(({ record, group, message }) => (
-              <article key={record.employeeId}>
-                <div className="review-item-head">
-                  <strong>{record.name}</strong>
-                  <span
-                    className={`badge ${group === "staff" ? "blue" : "green"}`}
-                  >
-                    {group === "staff" ? "Staff · KADS" : "Worker · KADW"}
-                  </span>
-                </div>
-                <small>
-                  {record.employeeId} ·{" "}
-                  {normalizePhoneNumber(record.mobileNo).normalized}
-                </small>
-                <p>{message}</p>
-              </article>
-            ))}
+            {review.messages.slice(0, 100).map(({ record, group, message }) => {
+              const isEditingItem = editingReviewId === record.employeeId;
+              return (
+                <article key={record.employeeId}>
+                  <div className="review-item-head">
+                    <strong>{record.name}</strong>
+                    <div className="review-item-actions">
+                      <span
+                        className={`badge ${group === "staff" ? "blue" : "green"}`}
+                      >
+                        {group === "staff" ? "Staff · KADS" : "Worker · KADW"}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-chip"
+                        aria-label={
+                          isEditingItem
+                            ? `Done editing SMS for ${record.name}`
+                            : `Edit SMS for ${record.name}`
+                        }
+                        onClick={() =>
+                          setEditingReviewId(
+                            isEditingItem ? null : record.employeeId,
+                          )
+                        }
+                      >
+                        <Pencil size={12} />
+                        {isEditingItem ? "Done" : "Edit"}
+                      </button>
+                    </div>
+                  </div>
+                  <small>
+                    {record.employeeId} ·{" "}
+                    {normalizePhoneNumber(record.mobileNo).normalized}
+                  </small>
+                  {isEditingItem ? (
+                    <textarea
+                      className="review-edit-box"
+                      aria-label={`SMS text for ${record.name}`}
+                      rows={3}
+                      value={message}
+                      onChange={(e) =>
+                        updateReviewMessage(record.employeeId, e.target.value)
+                      }
+                    />
+                  ) : (
+                    <p>{message}</p>
+                  )}
+                </article>
+              );
+            })}
             {review.messages.length > 100 && (
               <p className="help-text">
                 Showing first 100 of {review.messages.length} recipients. All{" "}

@@ -25,6 +25,7 @@ import {
 import {
   EMERGENCY_SPLIT_DEFAULTS,
   EMERGENCY_TEMPLATES,
+  STAFF_EMERGENCY_TEMPLATES,
   calculateSMSStats,
   exportEmergencyExcelTemplate,
   getEmployeeGroup,
@@ -978,11 +979,27 @@ export default function EmergencyMessagePanel({
                 staffCount={staffRecipientCount}
                 workerCount={workerRecipientCount}
                 tags={["Name", "ID", "Designation", "EmployeeType", "Date"]}
-                templates={EMERGENCY_TEMPLATES}
+                staffTemplates={STAFF_EMERGENCY_TEMPLATES}
+                workerTemplates={EMERGENCY_TEMPLATES}
                 disabled={busy}
               />
             ) : (
               <>
+                {staffRecipientCount > 0 && (
+                  <div className="info-note" role="status">
+                    <span>
+                      {staffRecipientCount} Staff (KADS) selected — Staff report
+                      to the HR Division, not a supervisor.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setCustomizeByRole(true)}
+                    >
+                      Use Staff & Worker messages
+                    </button>
+                  </div>
+                )}
                 <label className="field">
                   Emergency template
                   <select

@@ -116,6 +116,8 @@ export default function SplitMessageEditors({
   staffCount,
   workerCount,
   tags,
+  staffTemplates,
+  workerTemplates,
   templates,
   disabled,
 }) {
@@ -124,15 +126,15 @@ export default function SplitMessageEditors({
       <SingleRoleEditor
         idPrefix="staff"
         title="Staff message (KADS)"
-        badgeText="Staff · KADS"
+        badgeText="Staff · KADS · HR Division"
         badgeTone="blue"
         recipientCount={staffCount}
         value={staffMessage}
         onChange={onStaffChange}
         tags={tags}
-        templates={templates}
+        templates={staffTemplates || templates}
         disabled={disabled}
-        placeholder="Write message for Staff (ID prefix: KADS)…"
+        placeholder="Write message for Staff (KADS — reports to HR Division)…"
       />
       <SingleRoleEditor
         idPrefix="worker"
@@ -143,7 +145,7 @@ export default function SplitMessageEditors({
         value={workerMessage}
         onChange={onWorkerChange}
         tags={tags}
-        templates={templates}
+        templates={workerTemplates || templates}
         disabled={disabled}
         placeholder="Write message for Worker (ID prefix: KADW)…"
       />

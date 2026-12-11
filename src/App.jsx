@@ -27,7 +27,7 @@ import {
   normalizePhoneNumber,
   renderTemplate,
   calculateSMSStats,
-  DEFAULT_TEMPLATES,
+  ATTENDANCE_SPLIT_DEFAULTS,
   exportSampleExcelTemplate,
   getEmployeeGroup,
   resolveMessageTemplate,
@@ -625,7 +625,10 @@ export default function App() {
                 notify("Phone number updated.");
               }}
               onSingleSend={(record) =>
-                prepare(DEFAULT_TEMPLATES[0].text, [record])
+                prepare(
+                  { mode: "split", ...ATTENDANCE_SPLIT_DEFAULTS },
+                  [record],
+                )
               }
               activeQuickFilter={activeQuickFilter}
               setActiveQuickFilter={setActiveQuickFilter}

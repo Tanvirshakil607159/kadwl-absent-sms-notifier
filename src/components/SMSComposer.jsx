@@ -11,6 +11,7 @@ import {
 import {
   ATTENDANCE_SPLIT_DEFAULTS,
   DEFAULT_TEMPLATES,
+  STAFF_ATTENDANCE_TEMPLATES,
   calculateSMSStats,
   getEmployeeGroup,
   renderTemplate,
@@ -151,11 +152,27 @@ export default function SMSComposer({
               "Shift",
               "LastPresentDate",
             ]}
-            templates={DEFAULT_TEMPLATES}
+            staffTemplates={STAFF_ATTENDANCE_TEMPLATES}
+            workerTemplates={DEFAULT_TEMPLATES}
             disabled={busy}
           />
         ) : (
           <>
+            {staffCount > 0 && (
+              <div className="info-note" role="status">
+                <span>
+                  {staffCount} Staff (KADS) selected — Staff report to the HR
+                  Division, not a supervisor.
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setCustomizeByRole(true)}
+                >
+                  Use Staff & Worker messages
+                </button>
+              </div>
+            )}
             <label className="field">
               Message template
               <select

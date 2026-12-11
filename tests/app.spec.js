@@ -553,4 +553,12 @@ test("Separate Staff (KADS) and Worker (KADW) messages send customized text by I
     page.getByRole("heading", { name: "Dispatch complete" }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
+
+  await paste(
+    page,
+    "Employee ID\tName\tDesignation\tMobile No\nKADS5\tSahidul\tDeputy Manager\t01741144499",
+  );
+  await page.getByRole("button", { name: "Preview SMS for Sahidul" }).click();
+  await expect(page.getByRole("dialog")).toContainText("HR বিভাগে");
+  await expect(page.getByRole("dialog")).not.toContainText("সুপারভাইজার");
 });

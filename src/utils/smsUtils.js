@@ -225,17 +225,77 @@ export const DEFAULT_TEMPLATES = [
 
 export const ATTENDANCE_SPLIT_DEFAULTS = {
   staff:
-    "সম্মানিত {Name} (ID: {ID}, {Designation}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুগ্রহ করে অবিলম্বে HR বিভাগ ও আপনার বিভাগীয় প্রধানকে অনুপস্থিতির কারণ জানান। - K.A. Design Wear Ltd.",
+    "সম্মানিত {Name} (ID: {ID}, {Designation}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে HR বিভাগে জানান। - K.A. Design Wear Ltd.",
   worker:
-    "সম্মানিত {Name} (ID: {ID}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে আপনার লাইন সুপারভাইজারকে জানান। - K.A. Design Wear Ltd.",
+    "সম্মানিত {Name} (ID: {ID}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে আপনার সুপারভাইজারকে জানান। - K.A. Design Wear Ltd.",
 };
+
+export const STAFF_ATTENDANCE_TEMPLATES = [
+  {
+    id: "staff_bangla_day1",
+    name: "Bangla - স্টাফ ১ম দিন অনুপস্থিতি (HR বিভাগ)",
+    category: "Bangla",
+    text: ATTENDANCE_SPLIT_DEFAULTS.staff,
+  },
+  {
+    id: "staff_bangla_severe",
+    name: "Bangla - স্টাফ বহুদিন অনুপস্থিত (HR বিভাগ)",
+    category: "Bangla",
+    text: "জরুরি নোটিশ (স্টাফ): {Name} (ID: {ID}, {Designation}), আপনি বিগত {AbsentDays} দিন যাবত কর্মস্থলে অনুপস্থিত (সর্বশেষ উপস্থিত: {LastPresentDate})। অবিলম্বে HR বিভাগে রিপোর্ট করার নির্দেশ দেওয়া যাচ্ছে। - K.A. Design Wear Ltd.",
+  },
+  {
+    id: "staff_english_day1",
+    name: "English - Staff Absent Reminder (HR Division)",
+    category: "English",
+    text: "Dear {Name} ({ID}, {Designation}), you are marked absent on {Date} at K.A. Design Wear Ltd. Please report the reason to the HR Division immediately.",
+  },
+  {
+    id: "staff_english_severe",
+    name: "English - Staff Multi-Day Alert (HR Division)",
+    category: "English",
+    text: "URGENT NOTICE: {Name} ({ID}, {Designation}), you have been absent for {AbsentDays} consecutive days since {LastPresentDate}. Please report to the HR Division immediately. - K.A. Design Wear Ltd.",
+  },
+];
 
 export const EMERGENCY_SPLIT_DEFAULTS = {
   staff:
-    "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), অনিবার্য কারণবশত {Date} তারিখে কারখানা বন্ধ (জরুরি ছুটি) থাকবে। স্টাফদের পরবর্তী নির্দেশনার জন্য HR ও বিভাগীয় প্রধানের সাথে যোগাযোগ রাখার অনুরোধ করা হলো। - K.A. Design Wear Ltd.",
+    "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), অনিবার্য কারণবশত {Date} তারিখে কারখানা বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনার জন্য HR বিভাগে যোগাযোগ করার অনুরোধ করা হলো। - K.A. Design Wear Ltd.",
   worker:
     "জরুরি নোটিশ (কর্মী): সম্মানিত {Name} ({ID}), অনিবার্য কারণবশত {Date} তারিখে কারখানার সকল উৎপাদন কার্যক্রম বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনা না দেওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন। - K.A. Design Wear Ltd.",
 };
+
+export const STAFF_EMERGENCY_TEMPLATES = [
+  {
+    id: "staff_emergency_chuti_bn",
+    name: "Bangla - স্টাফ জরুরি ছুটি ঘোষণা (HR বিভাগ)",
+    category: "Bangla",
+    text: EMERGENCY_SPLIT_DEFAULTS.staff,
+  },
+  {
+    id: "staff_emergency_reopen_bn",
+    name: "Bangla - স্টাফ কারখানা চালু নোটিশ (HR বিভাগ)",
+    category: "Bangla",
+    text: "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), {Date} তারিখ থেকে কারখানা যথাসময়ে চালু থাকবে। প্রয়োজনে HR বিভাগে যোগাযোগ করে নির্ধারিত সময়ে উপস্থিত থাকুন। - K.A. Design Wear Ltd.",
+  },
+  {
+    id: "staff_emergency_duty_bn",
+    name: "Bangla - স্টাফ ডিউটি / সময়সূচি পরিবর্তন (HR বিভাগ)",
+    category: "Bangla",
+    text: "জরুরি নোটিশ (স্টাফ): {Name} ({ID}, {Designation}), {Date} তারিখে আপনার ডিউটি সময়সূচি পরিবর্তন করা হয়েছে। বিস্তারিত জানতে অবিলম্বে HR বিভাগে যোগাযোগ করুন। - K.A. Design Wear Ltd.",
+  },
+  {
+    id: "staff_emergency_chuti_en",
+    name: "English - Staff Emergency Holiday (HR Division)",
+    category: "English",
+    text: "URGENT NOTICE (Staff): Dear {Name} ({ID}, {Designation}), K.A. Design Wear Ltd. will remain closed on {Date} (Emergency Holiday). Please coordinate with the HR Division for further updates.",
+  },
+  {
+    id: "staff_emergency_urgent_en",
+    name: "English - Staff Urgent Notice (HR Division)",
+    category: "English",
+    text: "URGENT NOTICE (Staff): Dear {Name} ({ID}, {Designation}), please report to or contact the HR Division immediately regarding {Date}. - K.A. Design Wear Ltd.",
+  },
+];
 
 export const EMERGENCY_TEMPLATES = [
   {

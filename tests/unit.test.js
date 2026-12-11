@@ -13,6 +13,10 @@ import {
   matchesIdRange,
   getEmployeeGroup,
   resolveMessageTemplate,
+  ATTENDANCE_SPLIT_DEFAULTS,
+  EMERGENCY_SPLIT_DEFAULTS,
+  STAFF_ATTENDANCE_TEMPLATES,
+  STAFF_EMERGENCY_TEMPLATES,
 } from "../src/utils/smsUtils.js";
 import { normalizeAttendanceDate } from "../src/utils/dates.js";
 import {
@@ -514,4 +518,13 @@ test("ID prefix determines Staff (KADS) vs Worker (KADW) and resolves split mess
     resolveMessageTemplate("Single message", { employeeId: "KADS5" }),
     "Single message",
   );
+  for (const text of [
+    ATTENDANCE_SPLIT_DEFAULTS.staff,
+    EMERGENCY_SPLIT_DEFAULTS.staff,
+    ...STAFF_ATTENDANCE_TEMPLATES.map((t) => t.text),
+    ...STAFF_EMERGENCY_TEMPLATES.map((t) => t.text),
+  ]) {
+    assert.doesNotMatch(text, /সুপারভাইজার|supervisor/i);
+    assert.match(text, /HR বিভাগ|HR Division/);
+  }
 });

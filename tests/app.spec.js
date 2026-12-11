@@ -504,3 +504,53 @@ test("Emergency Message uploads directory, filters Staff/Worker/Office & Designa
     page.getByRole("heading", { name: "Upload emergency employee directory" }),
   ).toBeVisible();
 });
+test("Separate Staff (KADS) and Worker (KADW) messages send customized text by ID prefix", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "kadw_gateway_config",
+      JSON.stringify({ provider: "simulation", delayBetweenSMS: 0 }),
+    ),
+  );
+  await page.goto("/");
+  await page.getByRole("tab", { name: /Emergency Message/ }).click();
+  const csv = [
+    "SL,Employee ID,Employee Name,Designation,Employee_Type,Mobile No",
+    "1,KADS5,Sahidul,Deputy Production Manager,Staff,01741144499",
+    "2,KADW23,Maksuda,Junior Sewing Operator,Worker,01708049441",
+    "3,KADW177,Ariful,Input Supervisor,Staff,01923223641",
+  ].join("\n");
+  await page
+    .getByLabel("Emergency employee list file")
+    .setInputFiles({
+      name: "staff-worker.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
+
+  const panel = page.locator("#panel-emergency");
+  await panel.getByLabel("Select filtered (3)").check();
+  await panel
+    .getByRole("button", { name: "Staff (KADS) & Worker (KADW)" })
+    .click();
+  await panel
+    .getByLabel("Staff message (KADS)", { exact: true })
+    .fill("Staff notice for {Name} ({ID})");
+  await panel
+    .getByLabel("Worker message (KADW)", { exact: true })
+    .fill("Worker notice for {Name} ({ID})");
+
+  await panel
+    .getByRole("button", { name: "Review emergency simulation" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Staff notice for Sahidul (KADS5)");
+  await expect(dialog).toContainText("Worker notice for Maksuda (KADW23)");
+  await expect(dialog).toContainText("Worker notice for Ariful (KADW177)");
+  await dialog.getByRole("button", { name: "Start simulation" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Dispatch complete" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+});

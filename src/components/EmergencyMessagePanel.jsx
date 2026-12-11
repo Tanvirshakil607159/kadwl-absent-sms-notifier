@@ -23,15 +23,19 @@ import {
   X,
 } from "lucide-react";
 import {
+  EMERGENCY_SPLIT_DEFAULTS,
   EMERGENCY_TEMPLATES,
   calculateSMSStats,
   exportEmergencyExcelTemplate,
+  getEmployeeGroup,
   matchesIdRange,
   normalizePhoneNumber,
   parseEmergencyFile,
   parseEmergencyText,
   renderTemplate,
+  resolveMessageTemplate,
 } from "../utils/smsUtils";
+import SplitMessageEditors from "./SplitMessageEditors";
 import { todayISO } from "../utils/dates";
 
 const PAGE_SIZE = 20;
@@ -59,6 +63,7 @@ export default function EmergencyMessagePanel({
   const [search, setSearch] = useState("");
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
+  const [idPrefixFilter, setIdPrefixFilter] = useState("");
   const [employeeTypeFilter, setEmployeeTypeFilter] = useState("");
   const [designationFilter, setDesignationFilter] = useState("");
   const [phoneFilter, setPhoneFilter] = useState("all");
@@ -76,8 +81,15 @@ export default function EmergencyMessagePanel({
   const sequenceRef = useRef(0);
 
   const [noticeDate, setNoticeDate] = useState(todayISO);
+  const [customizeByRole, setCustomizeByRole] = useState(false);
   const [templateId, setTemplateId] = useState(EMERGENCY_TEMPLATES[0].id);
   const [message, setMessage] = useState(EMERGENCY_TEMPLATES[0].text);
+  const [staffMessage, setStaffMessage] = useState(
+    EMERGENCY_SPLIT_DEFAULTS.staff,
+  );
+  const [workerMessage, setWorkerMessage] = useState(
+    EMERGENCY_SPLIT_DEFAULTS.worker,
+  );
   const [previewIndex, setPreviewIndex] = useState(0);
   const textareaRef = useRef(null);
 
@@ -133,6 +145,9 @@ export default function EmergencyMessagePanel({
       if (designationFilter && r.designation !== designationFilter) {
         return false;
       }
+      if (idPrefixFilter && getEmployeeGroup(r) !== idPrefixFilter) {
+        return false;
+      }
       if (!matchesIdRange(r.employeeId, fromId, toId)) {
         return false;
       }
@@ -155,6 +170,7 @@ export default function EmergencyMessagePanel({
     search,
     fromId,
     toId,
+    idPrefixFilter,
     employeeTypeFilter,
     designationFilter,
     phoneFilter,
@@ -187,6 +203,29 @@ export default function EmergencyMessagePanel({
     [selectedRecords],
   );
 
+  const payload = useMemo(
+    () =>
+      customizeByRole
+        ? { mode: "split", staff: staffMessage, worker: workerMessage }
+        : message,
+    [customizeByRole, staffMessage, workerMessage, message],
+  );
+
+  const staffRecipientCount = validRecipients.filter(
+    (r) => getEmployeeGroup(r) === "staff",
+  ).length;
+  const workerRecipientCount = validRecipients.filter(
+    (r) => getEmployeeGroup(r) === "worker",
+  ).length;
+  const hasMissingRoleMessage = customizeByRole
+    ? (staffRecipientCount > 0 && !staffMessage.trim()) ||
+      (workerRecipientCount > 0 && !workerMessage.trim()) ||
+      (staffRecipientCount === 0 &&
+        workerRecipientCount === 0 &&
+        !staffMessage.trim() &&
+        !workerMessage.trim())
+    : !message.trim();
+
   const previewTargets = selectedRecords.length ? selectedRecords : filtered;
   const safePreviewIndex = Math.min(
     previewIndex,
@@ -198,8 +237,9 @@ export default function EmergencyMessagePanel({
     designation: "Deputy Production Manager",
     employeeType: "Staff",
   };
+  const activePreviewTemplate = resolveMessageTemplate(payload, previewRecord);
   const renderedPreview = renderTemplate(
-    message,
+    activePreviewTemplate,
     previewRecord,
     formattedNoticeDate,
   );
@@ -212,19 +252,24 @@ export default function EmergencyMessagePanel({
           (sum, r) =>
             sum +
             calculateSMSStats(
-              renderTemplate(message, r, formattedNoticeDate),
+              renderTemplate(
+                resolveMessageTemplate(payload, r),
+                r,
+                formattedNoticeDate,
+              ),
               gatewayRate,
             ).cost,
           0,
         )
         .toFixed(2),
-    [validRecipients, message, formattedNoticeDate, gatewayRate],
+    [validRecipients, payload, formattedNoticeDate, gatewayRate],
   );
 
   function resetFilters() {
     setSearch("");
     setFromId("");
     setToId("");
+    setIdPrefixFilter("");
     setEmployeeTypeFilter("");
     setDesignationFilter("");
     setPhoneFilter("all");
@@ -588,6 +633,18 @@ export default function EmergencyMessagePanel({
             <div className="filter-row">
               <SlidersHorizontal size={15} />
               <select
+                aria-label="Filter by ID prefix"
+                value={idPrefixFilter}
+                onChange={(e) => {
+                  setIdPrefixFilter(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All ID prefixes</option>
+                <option value="staff">Staff (KADS)</option>
+                <option value="worker">Worker (KADW)</option>
+              </select>
+              <select
                 aria-label="Filter by employee type"
                 value={employeeTypeFilter}
                 onChange={(e) => {
@@ -620,6 +677,7 @@ export default function EmergencyMessagePanel({
               {(search ||
                 fromId ||
                 toId ||
+                idPrefixFilter ||
                 employeeTypeFilter ||
                 designationFilter ||
                 phoneFilter !== "all") && (
@@ -793,9 +851,13 @@ export default function EmergencyMessagePanel({
                           type="button"
                           className="icon-button"
                           aria-label={`Send emergency SMS to ${r.name}`}
-                          disabled={!info.isValid || !message.trim() || busy}
+                          disabled={
+                            !info.isValid ||
+                            !resolveMessageTemplate(payload, r).trim() ||
+                            busy
+                          }
                           onClick={() =>
-                            onTriggerSend(message, [r], formattedNoticeDate)
+                            onTriggerSend(payload, [r], formattedNoticeDate)
                           }
                         >
                           <Send size={16} />
@@ -884,65 +946,105 @@ export default function EmergencyMessagePanel({
               </div>
             </label>
 
-            <label className="field">
-              Emergency template
-              <select
-                aria-label="Emergency template"
-                value={templateId}
-                onChange={(e) => {
-                  setTemplateId(e.target.value);
-                  const tpl = EMERGENCY_TEMPLATES.find(
-                    (t) => t.id === e.target.value,
-                  );
-                  if (tpl) setMessage(tpl.text);
-                }}
+            <div
+              className="composer-mode-switch"
+              role="group"
+              aria-label="Emergency message customization mode"
+            >
+              <button
+                type="button"
+                className={`mode-pill ${!customizeByRole ? "active" : ""}`}
+                aria-pressed={!customizeByRole}
+                onClick={() => setCustomizeByRole(false)}
               >
-                {EMERGENCY_TEMPLATES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-                <option value="custom">Custom emergency message</option>
-              </select>
-            </label>
+                Same message for all
+              </button>
+              <button
+                type="button"
+                className={`mode-pill ${customizeByRole ? "active" : ""}`}
+                aria-pressed={customizeByRole}
+                onClick={() => setCustomizeByRole(true)}
+              >
+                Staff (KADS) & Worker (KADW)
+              </button>
+            </div>
 
-            <label className="field">
-              Emergency SMS message
-              <textarea
-                ref={textareaRef}
-                aria-label="Emergency SMS message"
-                rows={5}
-                value={message}
-                onChange={(e) => {
-                  setMessage(e.target.value);
-                  setTemplateId("custom");
-                }}
-                placeholder="Write your emergency notice…"
+            {customizeByRole ? (
+              <SplitMessageEditors
+                staffMessage={staffMessage}
+                onStaffChange={setStaffMessage}
+                workerMessage={workerMessage}
+                onWorkerChange={setWorkerMessage}
+                staffCount={staffRecipientCount}
+                workerCount={workerRecipientCount}
+                tags={["Name", "ID", "Designation", "EmployeeType", "Date"]}
+                templates={EMERGENCY_TEMPLATES}
+                disabled={busy}
               />
-            </label>
-
-            <div className="variable-row">
-              <span>Personalize:</span>
-              {["Name", "ID", "Designation", "EmployeeType", "Date"].map(
-                (tag) => (
-                  <button
-                    type="button"
-                    key={tag}
-                    onClick={() => insertTag(`{${tag}}`)}
+            ) : (
+              <>
+                <label className="field">
+                  Emergency template
+                  <select
+                    aria-label="Emergency template"
+                    value={templateId}
+                    onChange={(e) => {
+                      setTemplateId(e.target.value);
+                      const tpl = EMERGENCY_TEMPLATES.find(
+                        (t) => t.id === e.target.value,
+                      );
+                      if (tpl) setMessage(tpl.text);
+                    }}
                   >
-                    <Plus size={10} />
-                    {tag}
-                  </button>
-                ),
-              )}
-            </div>
+                    {EMERGENCY_TEMPLATES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                    <option value="custom">Custom emergency message</option>
+                  </select>
+                </label>
 
-            <div className="message-stats">
-              <span>
-                {previewStats.charCount} characters · {previewStats.parts} parts
-              </span>
-              <span>{previewStats.isUnicode ? "Unicode" : "GSM-7"}</span>
-            </div>
+                <label className="field">
+                  Emergency SMS message
+                  <textarea
+                    ref={textareaRef}
+                    aria-label="Emergency SMS message"
+                    rows={5}
+                    value={message}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      setTemplateId("custom");
+                    }}
+                    placeholder="Write your emergency notice…"
+                  />
+                </label>
+
+                <div className="variable-row">
+                  <span>Personalize:</span>
+                  {["Name", "ID", "Designation", "EmployeeType", "Date"].map(
+                    (tag) => (
+                      <button
+                        type="button"
+                        key={tag}
+                        onClick={() => insertTag(`{${tag}}`)}
+                      >
+                        <Plus size={10} />
+                        {tag}
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                <div className="message-stats">
+                  <span>
+                    {previewStats.charCount} characters · {previewStats.parts}{" "}
+                    parts
+                  </span>
+                  <span>{previewStats.isUnicode ? "Unicode" : "GSM-7"}</span>
+                </div>
+              </>
+            )}
 
             <div className="preview-heading">
               <span>
@@ -1027,9 +1129,11 @@ export default function EmergencyMessagePanel({
             <button
               type="button"
               className="btn btn-primary send-button"
-              disabled={!validRecipients.length || !message.trim() || busy}
+              disabled={
+                !validRecipients.length || hasMissingRoleMessage || busy
+              }
               onClick={() =>
-                onTriggerSend(message, selectedRecords, formattedNoticeDate)
+                onTriggerSend(payload, selectedRecords, formattedNoticeDate)
               }
             >
               <Send size={17} />

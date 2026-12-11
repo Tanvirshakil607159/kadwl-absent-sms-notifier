@@ -9,11 +9,15 @@ import {
   Plus,
 } from "lucide-react";
 import {
+  ATTENDANCE_SPLIT_DEFAULTS,
   DEFAULT_TEMPLATES,
   calculateSMSStats,
+  getEmployeeGroup,
   renderTemplate,
+  resolveMessageTemplate,
   normalizePhoneNumber,
 } from "../utils/smsUtils";
+import SplitMessageEditors from "./SplitMessageEditors";
 export default function SMSComposer({
   selectedRecords,
   allRecords,
@@ -24,8 +28,15 @@ export default function SMSComposer({
   simulation,
   busy,
 }) {
+  const [customizeByRole, setCustomizeByRole] = useState(false);
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATES[0].id);
   const [message, setMessage] = useState(DEFAULT_TEMPLATES[0].text);
+  const [staffMessage, setStaffMessage] = useState(
+    ATTENDANCE_SPLIT_DEFAULTS.staff,
+  );
+  const [workerMessage, setWorkerMessage] = useState(
+    ATTENDANCE_SPLIT_DEFAULTS.worker,
+  );
   const [preview, setPreview] = useState(0);
   const textarea = useRef(null);
   const targets = selectedRecords.length ? selectedRecords : allRecords;
@@ -36,17 +47,37 @@ export default function SMSComposer({
     line: "1",
     absentDays: 1,
   };
-  const rendered = renderTemplate(message, record, absentDate);
+  const payload = customizeByRole
+    ? { mode: "split", staff: staffMessage, worker: workerMessage }
+    : message;
+  const activePreviewTpl = resolveMessageTemplate(payload, record);
+  const rendered = renderTemplate(activePreviewTpl, record, absentDate);
   const stats = calculateSMSStats(rendered, gatewayRate);
   const valid = selectedRecords.filter(
     (r) => normalizePhoneNumber(r.mobileNo).isValid,
   );
+  const staffCount = valid.filter(
+    (r) => getEmployeeGroup(r) === "staff",
+  ).length;
+  const workerCount = valid.filter(
+    (r) => getEmployeeGroup(r) === "worker",
+  ).length;
+  const hasMissingRoleMessage = customizeByRole
+    ? (staffCount > 0 && !staffMessage.trim()) ||
+      (workerCount > 0 && !workerMessage.trim()) ||
+      (staffCount === 0 &&
+        workerCount === 0 &&
+        !staffMessage.trim() &&
+        !workerMessage.trim())
+    : !message.trim();
   const total = valid
     .reduce(
       (sum, r) =>
         sum +
-        calculateSMSStats(renderTemplate(message, r, absentDate), gatewayRate)
-          .cost,
+        calculateSMSStats(
+          renderTemplate(resolveMessageTemplate(payload, r), r, absentDate),
+          gatewayRate,
+        ).cost,
       0,
     )
     .toFixed(2);
@@ -80,63 +111,114 @@ export default function SMSComposer({
         <span className="badge green">SMS</span>
       </div>
       <div className="composer-body">
-        <label className="field">
-          Message template
-          <select
-            value={templateId}
-            onChange={(e) => {
-              setTemplateId(e.target.value);
-              const tpl = DEFAULT_TEMPLATES.find(
-                (t) => t.id === e.target.value,
-              );
-              if (tpl) setMessage(tpl.text);
-            }}
+        <div
+          className="composer-mode-switch"
+          role="group"
+          aria-label="Message customization mode"
+        >
+          <button
+            type="button"
+            className={`mode-pill ${!customizeByRole ? "active" : ""}`}
+            aria-pressed={!customizeByRole}
+            onClick={() => setCustomizeByRole(false)}
           >
-            {DEFAULT_TEMPLATES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-            <option value="custom">Custom message</option>
-          </select>
-        </label>
-        <label className="field">
-          Your message
-          <textarea
-            aria-label="Your message"
-            ref={textarea}
-            rows={5}
-            value={message}
-            onChange={(e) => {
-              setMessage(e.target.value);
-              setTemplateId("custom");
-            }}
-            placeholder="Write your attendance reminder…"
+            Same message for all
+          </button>
+          <button
+            type="button"
+            className={`mode-pill ${customizeByRole ? "active" : ""}`}
+            aria-pressed={customizeByRole}
+            onClick={() => setCustomizeByRole(true)}
+          >
+            Staff (KADS) & Worker (KADW)
+          </button>
+        </div>
+        {customizeByRole ? (
+          <SplitMessageEditors
+            staffMessage={staffMessage}
+            onStaffChange={setStaffMessage}
+            workerMessage={workerMessage}
+            onWorkerChange={setWorkerMessage}
+            staffCount={staffCount}
+            workerCount={workerCount}
+            tags={[
+              "Name",
+              "ID",
+              "Designation",
+              "Date",
+              "AbsentDays",
+              "Line",
+              "Shift",
+              "LastPresentDate",
+            ]}
+            templates={DEFAULT_TEMPLATES}
+            disabled={busy}
           />
-        </label>
-        <div className="variable-row">
-          <span>Personalize:</span>
-          {[
-            "Name",
-            "ID",
-            "Date",
-            "AbsentDays",
-            "Line",
-            "Shift",
-            "LastPresentDate",
-          ].map((tag) => (
-            <button key={tag} onClick={() => insert(`{${tag}}`)}>
-              <Plus size={10} />
-              {tag}
-            </button>
-          ))}
-        </div>
-        <div className="message-stats">
-          <span>
-            {stats.charCount} characters · {stats.parts} parts
-          </span>
-          <span>{stats.isUnicode ? "Unicode" : "GSM-7"}</span>
-        </div>
+        ) : (
+          <>
+            <label className="field">
+              Message template
+              <select
+                value={templateId}
+                onChange={(e) => {
+                  setTemplateId(e.target.value);
+                  const tpl = DEFAULT_TEMPLATES.find(
+                    (t) => t.id === e.target.value,
+                  );
+                  if (tpl) setMessage(tpl.text);
+                }}
+              >
+                {DEFAULT_TEMPLATES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+                <option value="custom">Custom message</option>
+              </select>
+            </label>
+            <label className="field">
+              Your message
+              <textarea
+                aria-label="Your message"
+                ref={textarea}
+                rows={5}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setTemplateId("custom");
+                }}
+                placeholder="Write your attendance reminder…"
+              />
+            </label>
+            <div className="variable-row">
+              <span>Personalize:</span>
+              {[
+                "Name",
+                "ID",
+                "Date",
+                "AbsentDays",
+                "Line",
+                "Shift",
+                "LastPresentDate",
+              ].map((tag) => (
+                <button
+                  type="button"
+                  key={tag}
+                  onClick={() => insert(`{${tag}}`)}
+                >
+                  <Plus size={10} />
+                  {tag}
+                </button>
+              ))}
+            </div>
+            <div className="message-stats">
+              <span>
+                {stats.charCount} characters · {stats.parts} parts
+              </span>
+              <span>{stats.isUnicode ? "Unicode" : "GSM-7"}</span>
+            </div>
+          </>
+        )}
         <div className="preview-heading">
           <span>
             <Eye size={15} />
@@ -204,9 +286,10 @@ export default function SMSComposer({
           </p>
         )}
         <button
+          type="button"
           className="btn btn-primary send-button"
-          disabled={!valid.length || !message.trim() || busy}
-          onClick={() => onTriggerBulkSend(message)}
+          disabled={!valid.length || hasMissingRoleMessage || busy}
+          onClick={() => onTriggerBulkSend(payload)}
         >
           <Send size={17} />
           {simulation ? "Review simulation" : "Review & send SMS"}

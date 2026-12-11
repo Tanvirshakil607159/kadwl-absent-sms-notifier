@@ -139,9 +139,38 @@ export function matchesIdRange(employeeId, fromId = "", toId = "") {
   return true;
 }
 
+export function getEmployeeGroup(record) {
+  const id = String(record?.employeeId ?? "").trim().toUpperCase();
+  if (id.startsWith("KADS")) return "staff";
+  if (id.startsWith("KADW")) return "worker";
+  const empType = String(record?.employeeType ?? "").trim().toLowerCase();
+  if (empType === "staff" || empType === "office") return "staff";
+  return "worker";
+}
+
+export function resolveMessageTemplate(messageInput, record) {
+  if (
+    messageInput &&
+    typeof messageInput === "object" &&
+    messageInput.mode === "split"
+  ) {
+    return getEmployeeGroup(record) === "staff"
+      ? String(messageInput.staff ?? "")
+      : String(messageInput.worker ?? "");
+  }
+  return String(messageInput ?? "");
+}
+
 // Replace template variables
 export function renderTemplate(template, record, absentDate = "") {
   if (!template) return "";
+
+  const fallbackType =
+    String(record?.employeeId ?? "").trim().toUpperCase().startsWith("KADS")
+      ? "Staff"
+      : String(record?.employeeId ?? "").trim().toUpperCase().startsWith("KADW")
+        ? "Worker"
+        : "";
 
   const replacements = {
     "{Name}": record.name || "",
@@ -153,7 +182,7 @@ export function renderTemplate(template, record, absentDate = "") {
     "{LastPresentDate}": record.lastPresentDate || "",
     "{Date}": absentDate || "",
     "{Designation}": record.designation || "",
-    "{EmployeeType}": record.employeeType || "",
+    "{EmployeeType}": record.employeeType || fallbackType,
     "{Company}": "K.A. Design Wear Ltd.",
   };
 
@@ -193,6 +222,20 @@ export const DEFAULT_TEMPLATES = [
     text: "CRITICAL NOTICE: {Name} ({ID}), you have been absent for {AbsentDays} consecutive days since {LastPresentDate}. Please report to HR immediately. - K.A. Design Wear Ltd.",
   },
 ];
+
+export const ATTENDANCE_SPLIT_DEFAULTS = {
+  staff:
+    "সম্মানিত {Name} (ID: {ID}, {Designation}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুগ্রহ করে অবিলম্বে HR বিভাগ ও আপনার বিভাগীয় প্রধানকে অনুপস্থিতির কারণ জানান। - K.A. Design Wear Ltd.",
+  worker:
+    "সম্মানিত {Name} (ID: {ID}), আপনি আজ {Date} তারিখে কর্মস্থলে অনুপস্থিত। অনুপস্থিতির সুনির্দিষ্ট কারণ অবিলম্বে আপনার লাইন সুপারভাইজারকে জানান। - K.A. Design Wear Ltd.",
+};
+
+export const EMERGENCY_SPLIT_DEFAULTS = {
+  staff:
+    "জরুরি নোটিশ (স্টাফ): সম্মানিত {Name} ({ID}, {Designation}), অনিবার্য কারণবশত {Date} তারিখে কারখানা বন্ধ (জরুরি ছুটি) থাকবে। স্টাফদের পরবর্তী নির্দেশনার জন্য HR ও বিভাগীয় প্রধানের সাথে যোগাযোগ রাখার অনুরোধ করা হলো। - K.A. Design Wear Ltd.",
+  worker:
+    "জরুরি নোটিশ (কর্মী): সম্মানিত {Name} ({ID}), অনিবার্য কারণবশত {Date} তারিখে কারখানার সকল উৎপাদন কার্যক্রম বন্ধ (জরুরি ছুটি) থাকবে। পরবর্তী নির্দেশনা না দেওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন। - K.A. Design Wear Ltd.",
+};
 
 export const EMERGENCY_TEMPLATES = [
   {

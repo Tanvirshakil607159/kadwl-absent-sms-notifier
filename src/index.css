@@ -1144,6 +1144,82 @@ tbody tr:hover {
   gap: 18px;
 }
 
+.composer-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.mode-pill {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background 0.2s var(--spring),
+    color 0.2s var(--spring),
+    box-shadow 0.2s var(--spring);
+}
+
+.mode-pill:hover {
+  color: var(--ink);
+}
+
+.mode-pill.active {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--accent);
+  border-color: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.split-editors {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.role-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: var(--glass-highlight);
+}
+
+.role-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.role-editor-header strong {
+  display: block;
+  font-size: 13px;
+}
+
+.role-editor-header small {
+  display: block;
+  margin-top: 2px;
+}
+
+.review-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .field {
   display: flex;
   flex-direction: column;

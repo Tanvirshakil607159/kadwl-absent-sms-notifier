@@ -11,6 +11,8 @@ import {
   parseEmergencyText,
   parseEmergencyFile,
   matchesIdRange,
+  getEmployeeGroup,
+  resolveMessageTemplate,
 } from "../src/utils/smsUtils.js";
 import { normalizeAttendanceDate } from "../src/utils/dates.js";
 import {
@@ -477,4 +479,39 @@ test("ID range filter supports prefixed ranges, numeric bounds, single-ended bou
   assert.equal(matchesIdRange("KADS5", "", "KADS40"), true);
   assert.equal(matchesIdRange("KADS107", "", "KADS40"), false);
   assert.equal(matchesIdRange("E002", "E001", "E002"), true);
+});
+test("ID prefix determines Staff (KADS) vs Worker (KADW) and resolves split messages", () => {
+  assert.equal(
+    getEmployeeGroup({ employeeId: "KADS5", employeeType: "Worker" }),
+    "staff",
+  );
+  assert.equal(
+    getEmployeeGroup({ employeeId: "KADW177", employeeType: "Staff" }),
+    "worker",
+  );
+  assert.equal(
+    getEmployeeGroup({ employeeId: "kads881", employeeType: "" }),
+    "staff",
+  );
+  assert.equal(
+    getEmployeeGroup({ employeeId: "kadw23", employeeType: "" }),
+    "worker",
+  );
+  const split = {
+    mode: "split",
+    staff: "Staff notice: {ID}",
+    worker: "Worker notice: {ID}",
+  };
+  assert.equal(
+    resolveMessageTemplate(split, { employeeId: "KADS5" }),
+    "Staff notice: {ID}",
+  );
+  assert.equal(
+    resolveMessageTemplate(split, { employeeId: "KADW177", employeeType: "Staff" }),
+    "Worker notice: {ID}",
+  );
+  assert.equal(
+    resolveMessageTemplate("Single message", { employeeId: "KADS5" }),
+    "Single message",
+  );
 });

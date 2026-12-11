@@ -29,6 +29,8 @@ import {
   calculateSMSStats,
   DEFAULT_TEMPLATES,
   exportSampleExcelTemplate,
+  getEmployeeGroup,
+  resolveMessageTemplate,
 } from "./utils/smsUtils";
 import {
   DEFAULT_GATEWAY_CONFIG,
@@ -235,14 +237,31 @@ export default function App() {
     reviewSeq.current++;
     setReview(null);
   }
-  function prepare(message, targets, dateLabel = formattedDate) {
-    if (running.current || !message.trim()) return;
+  function prepare(messageInput, targets, dateLabel = formattedDate) {
+    if (running.current) return;
+    const isSplit =
+      messageInput &&
+      typeof messageInput === "object" &&
+      messageInput.mode === "split";
+    if (!isSplit && !String(messageInput ?? "").trim()) return;
     const valid = targets.filter(
       (r) => normalizePhoneNumber(r.mobileNo).isValid,
     );
     if (!valid.length) {
       notify("Select at least one employee with a valid phone number.");
       return;
+    }
+    if (isSplit) {
+      const hasStaff = valid.some((r) => getEmployeeGroup(r) === "staff");
+      const hasWorker = valid.some((r) => getEmployeeGroup(r) === "worker");
+      if (hasStaff && !String(messageInput.staff ?? "").trim()) {
+        notify("Enter a message for Staff (KADS) recipients.");
+        return;
+      }
+      if (hasWorker && !String(messageInput.worker ?? "").trim()) {
+        notify("Enter a message for Worker (KADW) recipients.");
+        return;
+      }
     }
     const error = validateGateway(gatewayConfig);
     if (error) {
@@ -252,7 +271,12 @@ export default function App() {
     }
     const messages = valid.map((record) => ({
       record,
-      message: renderTemplate(message, record, dateLabel),
+      group: getEmployeeGroup(record),
+      message: renderTemplate(
+        resolveMessageTemplate(messageInput, record),
+        record,
+        dateLabel,
+      ),
     }));
     const cost = Number(
       messages
@@ -269,6 +293,7 @@ export default function App() {
       messages,
       skipped: targets.length - valid.length,
       cost,
+      isSplit,
       config: configSnapshot,
       balanceStatus: { state: isBulkSms ? "checking" : "not_applicable" },
     });
@@ -836,9 +861,16 @@ export default function App() {
             </p>
           )}
           <div className="review-list">
-            {review.messages.slice(0, 100).map(({ record, message }) => (
+            {review.messages.slice(0, 100).map(({ record, group, message }) => (
               <article key={record.employeeId}>
-                <strong>{record.name}</strong>
+                <div className="review-item-head">
+                  <strong>{record.name}</strong>
+                  <span
+                    className={`badge ${group === "staff" ? "blue" : "green"}`}
+                  >
+                    {group === "staff" ? "Staff · KADS" : "Worker · KADW"}
+                  </span>
+                </div>
                 <small>
                   {record.employeeId} ·{" "}
                   {normalizePhoneNumber(record.mobileNo).normalized}
